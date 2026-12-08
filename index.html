@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="以香港《基本法》及《香港國安法》法條為本的靜態練習題庫，附答案解析與條文來源。"
+    />
+    <meta name="theme-color" content="#f5f6f2" />
+    <title>港法練習 — 基本法及香港國安法題庫</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="港法練習首頁">
+        <span class="brand-mark" aria-hidden="true">法</span>
+        <span>港法練習</span>
+      </a>
+      <nav class="top-links" aria-label="法例全文">
+        <a href="https://www.basiclaw.hk/" target="_blank" rel="noreferrer">基本法全文 ↗</a>
+        <a href="https://www.basiclaw.hk/nsl" target="_blank" rel="noreferrer">國安法全文 ↗</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> BLNST STUDY DECK</p>
+          <h1 id="page-title">讀懂法條，<span>答得更穩。</span></h1>
+          <p class="intro-text">
+            以《基本法》及《香港國安法》條文為本的練習題庫。每題附即時核對、簡明解析與原文參考。
+          </p>
+          <div class="intro-meta">
+            <span><strong id="bank-total">—</strong> 條靜態題目</span>
+            <span class="meta-divider" aria-hidden="true"></span>
+            <span><strong>2</strong> 部法例</span>
+            <span class="meta-divider" aria-hidden="true"></span>
+            <span><strong>103</strong> 個法條重點</span>
+          </div>
+        </div>
+        <div class="intro-art" aria-hidden="true">
+          <div class="art-ring ring-one"></div>
+          <div class="art-ring ring-two"></div>
+          <div class="art-core"><span>條</span></div>
+          <span class="art-label label-one">章節複習</span>
+          <span class="art-label label-two">答案解析</span>
+          <span class="art-label label-three">法條索引</span>
+        </div>
+      </section>
+
+      <section class="practice-layout" aria-label="練習題">
+        <aside class="side-panel">
+          <div class="panel-heading">
+            <span class="panel-icon" aria-hidden="true">≋</span>
+            <div>
+              <h2>練習範圍</h2>
+              <p>選擇題庫開始溫習</p>
+            </div>
+          </div>
+
+          <div class="law-filter" role="group" aria-label="選擇題庫">
+            <button class="filter-button is-active" data-law="all" type="button">
+              <span class="filter-mark mark-all">✳</span>
+              <span class="filter-copy"><strong>全部題目</strong><small>混合練習</small></span>
+              <span class="filter-count" id="count-all">—</span>
+            </button>
+            <button class="filter-button" data-law="basic" type="button">
+              <span class="filter-mark mark-basic">基</span>
+              <span class="filter-copy"><strong>香港基本法</strong><small>基本制度與權利</small></span>
+              <span class="filter-count" id="count-basic">—</span>
+            </button>
+            <button class="filter-button" data-law="nsl" type="button">
+              <span class="filter-mark mark-nsl">安</span>
+              <span class="filter-copy"><strong>香港國安法</strong><small>職責、機構與條文</small></span>
+              <span class="filter-count" id="count-nsl">—</span>
+            </button>
+          </div>
+
+          <div class="sidebar-divider"></div>
+          <label class="search-label" for="search">搜尋題目或法條</label>
+          <div class="search-box">
+            <span aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="例如：第27條" autocomplete="off" />
+            <kbd>/</kbd>
+          </div>
+          <p class="sidebar-note">答題進度會保存在這部裝置的瀏覽器。</p>
+        </aside>
+
+        <section class="quiz-panel" aria-label="目前題目">
+          <div id="loading" class="loading-state" role="status">正在載入本機題庫…</div>
+          <div id="error" class="error-state" role="alert" hidden>
+            題庫無法載入。請以本機 HTTP 伺服器開啟此頁，並確認 data/questions.json 存在。
+          </div>
+
+          <div id="quiz" hidden>
+            <div class="quiz-topline">
+              <div class="question-count">
+                <span>QUESTION</span>
+                <strong id="position">01</strong>
+                <span class="count-total">/ <span id="visible-total">2,000</span></span>
+              </div>
+              <div class="quiz-actions">
+                <button id="shuffle" class="quiet-button" type="button" title="隨機跳至一題">
+                  <span aria-hidden="true">⤨</span> 隨機
+                </button>
+                <button id="reset" class="icon-button" type="button" title="重設此題庫進度" aria-label="重設此題庫進度">
+                  ↺
+                </button>
+              </div>
+            </div>
+
+            <div class="progress-track" aria-label="答題進度">
+              <div id="progress-bar" class="progress-value"></div>
+            </div>
+
+            <div class="question-labels">
+              <span id="law-badge" class="law-badge">基本法</span>
+              <span id="article-label" class="article-label">第 1 條</span>
+              <span id="topic-label" class="topic-label">法條重點</span>
+            </div>
+            <h2 id="prompt" class="question-prompt"></h2>
+            <div id="options" class="options-list" role="group" aria-label="答案選項"></div>
+
+            <div id="feedback" class="feedback" aria-live="polite" hidden>
+              <div class="feedback-title">
+                <span id="feedback-icon" class="feedback-icon" aria-hidden="true"></span>
+                <strong id="feedback-heading"></strong>
+              </div>
+              <p id="feedback-answer" class="feedback-answer"></p>
+              <p id="feedback-explanation" class="feedback-explanation"></p>
+              <a id="source-link" class="source-link" href="#" target="_blank" rel="noreferrer">
+                查看條文原文 <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+
+            <div class="question-footer">
+              <div class="score" aria-live="polite">
+                <span class="score-mark" aria-hidden="true">✓</span>
+                <span><strong id="score-value">0</strong><small>答對</small></span>
+                <span class="score-divider"></span>
+                <span><strong id="answered-value">0</strong><small>已作答</small></span>
+              </div>
+              <div class="footer-actions">
+                <button id="previous" class="outline-button" type="button">上一題</button>
+                <button id="next" class="primary-button" type="button">下一題 <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <p class="disclaimer">
+        本題庫僅供學習參考，法條內容及適用以官方公布的最新文本為準，不構成法律意見。
+      </p>
+    </main>
+    <footer class="site-footer">
+      <span>港法練習 <span class="footer-year">·</span> 靜態學習題庫</span>
+      <span>每題均附法條來源與答案說明</span>
+    </footer>
+  </body>
+</html>

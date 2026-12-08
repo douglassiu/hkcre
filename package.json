@@ -1,0 +1,10 @@
+{
+  "name": "hk-law-practice",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static practice site for the Hong Kong Basic Law and National Security Law",
+  "scripts": {
+    "generate": "node scripts/generate-bank.mjs",
+    "dev": "python -m http.server 4173"
+  }
+}
