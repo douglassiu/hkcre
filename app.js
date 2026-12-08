@@ -591,6 +591,22 @@ async function loadBank() {
   filterQuestions();
 }
 
+async function checkGeneratorAvailability() {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) return;
+
+  const response = await fetch("/api/generate", { cache: "no-store" });
+  if (response.status === 404) return;
+  if (!response.ok) {
+    throw new Error(`Generator availability request failed (${response.status}).`);
+  }
+
+  const capabilities = await response.json();
+  if (capabilities.canGenerateBank === true) {
+    elements.generateBank.hidden = false;
+    elements.generateStatus.hidden = false;
+  }
+}
+
 async function start() {
   progress = readProgress();
   try {
@@ -602,4 +618,7 @@ async function start() {
   }
 }
 
+checkGeneratorAvailability().catch((error) => {
+  console.error(error);
+});
 start();

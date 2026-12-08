@@ -38,9 +38,14 @@ const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, "http://localhost").pathname;
 
   if (pathname === "/api/generate") {
+    if (request.method === "GET") {
+      sendJson(response, 200, { canGenerateBank: true });
+      return;
+    }
+
     if (request.method !== "POST") {
-      response.setHeader("Allow", "POST");
-      sendJson(response, 405, { error: "Use POST to generate the question bank." });
+      response.setHeader("Allow", "GET, POST");
+      sendJson(response, 405, { error: "Use GET to check availability or POST to generate the question bank." });
       return;
     }
 
