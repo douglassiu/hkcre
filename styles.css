@@ -253,7 +253,34 @@ h1 span { color: var(--green); }
   color: #89938b;
   font-size: 9px;
 }
+.test-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 13px; }
+.test-settings label { color: #536157; font-size: 10px; font-weight: 700; }
+.test-settings select {
+  min-width: 82px;
+  height: 33px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #46534a;
+  background: #fbfcfa;
+  font-size: 10px;
+}
+.test-settings select:disabled { cursor: not-allowed; opacity: .65; }
 .sidebar-note { margin: 11px 1px 0; color: #929b93; font-size: 9px; line-height: 1.6; }
+.generate-button {
+  width: 100%;
+  min-height: 35px;
+  border: 1px solid #dce9df;
+  border-radius: 8px;
+  color: var(--green);
+  background: #f0f6f1;
+  font-size: 10px;
+  font-weight: 700;
+}
+.generate-button:hover:not(:disabled) { border-color: #b7c8bb; background: #e8f1e9; }
+.generate-button:disabled { cursor: wait; opacity: .65; }
+.generate-status { min-height: 14px; margin: 7px 1px 0; color: #929b93; font-size: 9px; line-height: 1.6; }
+.generate-status.is-error { color: #9a4a40; }
 
 .quiz-panel { min-height: 455px; padding: 23px 29px 19px; }
 .loading-state, .error-state { padding: 90px 20px; color: var(--muted); text-align: center; font-size: 13px; }
@@ -272,12 +299,50 @@ h1 span { color: var(--green); }
   background: white;
   font-size: 10px;
 }
+.test-button {
+  height: 31px;
+  padding: 0 11px;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  color: #fff;
+  background: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+}
+.test-button:hover { background: var(--green-dark); }
+.test-button.is-ending {
+  border-color: #e8d6ca;
+  color: #986341;
+  background: #fff8f1;
+}
+.test-button.is-ending:hover { background: #fbefe4; }
 .quiet-button { padding: 0 10px; }
 .quiet-button span { margin-right: 4px; font-size: 14px; vertical-align: -1px; }
 .icon-button { width: 32px; font-size: 17px; }
 .quiet-button:hover, .icon-button:hover, .outline-button:hover { border-color: #b7c8bb; color: var(--green); }
 .progress-track { height: 4px; margin: 16px 0 23px; overflow: hidden; border-radius: 5px; background: #edf0ec; }
 .progress-value { width: 0; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s ease; }
+.test-clock {
+  margin: -9px 0 19px;
+  padding: 11px 12px 9px;
+  border: 1px solid #e8ede7;
+  border-radius: 9px;
+  background: #fafcf9;
+}
+.clock-readout { display: flex; align-items: baseline; gap: 8px; }
+.clock-label, .clock-total-label { color: #78847b; font-size: 9px; }
+.clock-readout strong {
+  color: var(--green);
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.clock-readout strong.is-low { color: #bd584c; }
+.clock-total-label { margin-left: auto; }
+.timer-track { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: #e9eee8; }
+.timer-value { width: 100%; height: 100%; border-radius: inherit; background: #5e9a73; transition: width .2s linear; }
+.timer-value.is-low { background: #cf6758; }
+.test-status { min-height: 12px; margin: 5px 0 0; color: #8c958e; font-size: 8px; }
 .question-labels { display: flex; align-items: center; gap: 8px; }
 .law-badge, .article-label, .topic-label { padding: 5px 9px; border-radius: 30px; font-size: 9px; font-weight: 600; }
 .law-badge { color: #805c27; background: #faf2e2; }
@@ -373,6 +438,37 @@ h1 span { color: var(--green); }
 }
 .footer-year { padding: 0 3px; color: #b1b8b2; }
 
+.results { padding: 27px 5px 10px; }
+.results .eyebrow { margin-bottom: 11px; }
+.results > h2 {
+  margin: 0;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+}
+.results-message { margin: 7px 0 20px; color: #748077; font-size: 12px; line-height: 1.7; }
+.result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.result-stats > div { display: grid; gap: 5px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfa; }
+.result-stats strong { color: var(--green); font-family: "DM Sans", sans-serif; font-size: 17px; font-variant-numeric: tabular-nums; }
+.result-stats span { color: #89938b; font-size: 9px; }
+.review-heading { display: flex; align-items: center; justify-content: space-between; margin: 23px 0 10px; }
+.review-heading h3 { margin: 0; font-size: 12px; }
+.review-heading > span { color: #929b93; font-size: 10px; }
+.review-list { display: grid; gap: 8px; max-height: 430px; overflow: auto; padding-right: 3px; }
+.review-item { padding: 12px 13px; border: 1px solid #eee6df; border-radius: 10px; background: #fffdfa; }
+.review-item.is-unanswered { border-color: #f0dfc8; background: #fffcf6; }
+.review-item-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7e887f; font-size: 9px; }
+.review-outcome { color: #ae6357; font-weight: 700; }
+.is-unanswered .review-outcome { color: #a37c48; }
+.review-prompt { margin: 8px 0 6px; color: #39453d; font-size: 11px; font-weight: 700; line-height: 1.65; }
+.review-answer { margin: 0 0 4px; color: #38664b; font-size: 10px; font-weight: 700; line-height: 1.7; }
+.review-explanation { margin: 0; color: #788279; font-size: 9px; line-height: 1.7; }
+.review-item .source-link { margin-top: 6px; font-size: 9px; }
+.review-empty { padding: 20px; border-radius: 10px; color: #487454; background: #f3f8f2; font-size: 11px; text-align: center; }
+.result-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; }
+.filter-button:disabled { cursor: not-allowed; opacity: .65; }
+.search-box input:disabled { cursor: not-allowed; }
+
 @media (max-width: 850px) {
   .intro { padding-right: 22px; padding-left: 22px; }
   .intro-art { width: 205px; margin-right: 0; transform: scale(.88); transform-origin: center right; }
@@ -413,6 +509,9 @@ h1 span { color: var(--green); }
   .footer-actions { gap: 6px; }
   .outline-button, .primary-button { height: 34px; padding: 0 10px; font-size: 9px; }
   .site-footer { gap: 12px; font-size: 8px; }
+  .quiz-actions { gap: 5px; }
+  .test-button { padding: 0 8px; font-size: 9px; }
+  .clock-readout { gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

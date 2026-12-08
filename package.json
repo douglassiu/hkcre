@@ -4,7 +4,7 @@
   "private": true,
   "description": "Static practice site for the Hong Kong Basic Law and National Security Law",
   "scripts": {
-    "generate": "node scripts/generate-bank.mjs",
-    "dev": "python -m http.server 4173"
+    "generate": "node scripts/complete-facts.mjs && node scripts/generate-bank.mjs",
+    "dev": "node scripts/dev-server.mjs"
   }
 }

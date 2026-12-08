@@ -1,10 +1,15 @@
-const STORAGE_KEY = "hk-law-practice-progress-v1";
+const STORAGE_KEY = "hk-law-practice-progress-v3";
 const LETTERS = ["A", "B", "C", "D"];
+const DEFAULT_TEST_QUESTION_COUNT = 70;
+const TEST_QUESTION_STEP = 10;
+const MIN_QUESTION_SECONDS = 20;
+const MAX_QUESTION_SECONDS = 60;
 
 const elements = {
   loading: document.querySelector("#loading"),
   error: document.querySelector("#error"),
   quiz: document.querySelector("#quiz"),
+  results: document.querySelector("#results"),
   bankTotal: document.querySelector("#bank-total"),
   countAll: document.querySelector("#count-all"),
   countBasic: document.querySelector("#count-basic"),
@@ -30,6 +35,23 @@ const elements = {
   next: document.querySelector("#next"),
   shuffle: document.querySelector("#shuffle"),
   reset: document.querySelector("#reset"),
+  testQuestionCount: document.querySelector("#test-question-count"),
+  testToggle: document.querySelector("#test-toggle"),
+  generateBank: document.querySelector("#generate-bank"),
+  generateStatus: document.querySelector("#generate-status"),
+  testClock: document.querySelector("#test-clock"),
+  questionTime: document.querySelector("#question-time"),
+  testTimeLeft: document.querySelector("#test-time-left"),
+  timerBar: document.querySelector("#timer-bar"),
+  testStatus: document.querySelector("#test-status"),
+  resultsMessage: document.querySelector("#results-message"),
+  resultScore: document.querySelector("#result-score"),
+  resultAnswered: document.querySelector("#result-answered"),
+  resultTime: document.querySelector("#result-time"),
+  reviewCount: document.querySelector("#review-count"),
+  reviewList: document.querySelector("#review-list"),
+  retake: document.querySelector("#retake"),
+  returnPractice: document.querySelector("#return-practice"),
 };
 
 let bank = [];
@@ -37,6 +59,15 @@ let currentLaw = "all";
 let visibleQuestions = [];
 let currentIndex = 0;
 let progress = {};
+let viewMode = "practice";
+let testQuestionCount = DEFAULT_TEST_QUESTION_COUNT;
+let testQuestions = [];
+let testAnswers = [];
+let questionDeadline = 0;
+let questionDuration = 0;
+let testStartedAt = 0;
+let timerInterval = 0;
+let advanceTimeout = 0;
 
 function readProgress() {
   try {
@@ -53,6 +84,22 @@ function saveProgress() {
   } catch {
     // The practice session remains usable when browser storage is unavailable.
   }
+}
+
+function formatTime(seconds) {
+  const safeSeconds = Math.max(0, seconds);
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+function shuffle(items) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
 }
 
 function filterQuestions() {
@@ -75,23 +122,65 @@ function updateCounts() {
   elements.countNsl.textContent = nsl.toLocaleString("zh-HK");
 }
 
+function configureTestQuestionCounts(availableArticleCount) {
+  const maximum = Math.floor(availableArticleCount / TEST_QUESTION_STEP) * TEST_QUESTION_STEP;
+  if (maximum < TEST_QUESTION_STEP) {
+    throw new Error(`The question bank needs at least ${TEST_QUESTION_STEP} distinct law/article pairs.`);
+  }
+
+  elements.testQuestionCount.replaceChildren();
+  for (let count = TEST_QUESTION_STEP; count <= maximum; count += TEST_QUESTION_STEP) {
+    const option = document.createElement("option");
+    option.value = String(count);
+    option.textContent = `${count} 題`;
+    elements.testQuestionCount.append(option);
+  }
+
+  testQuestionCount = Math.min(DEFAULT_TEST_QUESTION_COUNT, maximum);
+  elements.testQuestionCount.value = String(testQuestionCount);
+  elements.testToggle.textContent = `開始 ${testQuestionCount} 題測驗`;
+}
+
 function renderScore() {
-  const answers = Object.values(progress);
+  const answers = viewMode === "test"
+    ? testAnswers.filter(Boolean)
+    : Object.values(progress);
   elements.answered.textContent = answers.length.toLocaleString("zh-HK");
   elements.score.textContent = answers.filter((answer) => answer.correct).length.toLocaleString("zh-HK");
 }
 
+function setStudyControlsDisabled(disabled) {
+  document.querySelectorAll(".filter-button").forEach((button) => {
+    button.disabled = disabled;
+  });
+  elements.search.disabled = disabled;
+  elements.testQuestionCount.disabled = disabled;
+  elements.generateBank.disabled = disabled;
+}
+
+function currentQuestion() {
+  return viewMode === "test" ? testQuestions[currentIndex] : visibleQuestions[currentIndex];
+}
+
 function render() {
-  const question = visibleQuestions[currentIndex];
+  if (viewMode === "results") {
+    elements.quiz.hidden = true;
+    elements.results.hidden = false;
+    elements.noResults?.remove();
+    return;
+  }
+
+  const question = currentQuestion();
   if (!question) {
     elements.quiz.hidden = true;
+    elements.results.hidden = true;
     elements.error.hidden = true;
     elements.loading.hidden = true;
     elements.noResults?.remove();
     const empty = document.createElement("div");
     empty.id = "no-results";
     empty.className = "loading-state";
-    empty.textContent = bank.length ? "找不到符合條件的題目，試試其他關鍵字或題庫。" : "目前沒有可用題目。";
+    empty.textContent = "找不到符合條件的題目，試試其他關鍵字或題庫。";
     elements.quiz.parentElement.append(empty);
     elements.noResults = empty;
     renderScore();
@@ -99,10 +188,12 @@ function render() {
   }
 
   elements.noResults?.remove();
+  elements.results.hidden = true;
   elements.quiz.hidden = false;
   elements.position.textContent = String(currentIndex + 1).padStart(2, "0");
-  elements.visibleTotal.textContent = visibleQuestions.length.toLocaleString("zh-HK");
-  elements.progress.style.width = `${((currentIndex + 1) / visibleQuestions.length) * 100}%`;
+  const questionCount = viewMode === "test" ? testQuestionCount : visibleQuestions.length;
+  elements.visibleTotal.textContent = questionCount.toLocaleString("zh-HK");
+  elements.progress.style.width = `${((currentIndex + 1) / questionCount) * 100}%`;
   elements.lawBadge.textContent = question.law === "basic" ? "基本法" : "香港國安法";
   elements.lawBadge.classList.toggle("is-nsl", question.law === "nsl");
   elements.article.textContent = `第 ${question.article} 條`;
@@ -110,16 +201,18 @@ function render() {
   elements.prompt.textContent = question.prompt;
   elements.options.replaceChildren();
 
-  const savedAnswer = progress[question.id];
+  const isTest = viewMode === "test";
+  const savedAnswer = isTest ? testAnswers[currentIndex] : progress[question.id];
+  const hasResponse = typeof savedAnswer?.selectedIndex === "number";
   question.options.forEach((option, index) => {
     const button = document.createElement("button");
     button.className = "option-button";
     button.type = "button";
     button.disabled = Boolean(savedAnswer);
     if (savedAnswer?.selectedIndex === index) button.classList.add("is-selected");
-    if (savedAnswer && index === question.answerIndex) button.classList.add("is-correct");
-    if (savedAnswer?.selectedIndex === index && !savedAnswer.correct) button.classList.add("is-wrong");
-    const trailingMark = savedAnswer
+    if (!isTest && savedAnswer && index === question.answerIndex) button.classList.add("is-correct");
+    if (!isTest && savedAnswer?.selectedIndex === index && !savedAnswer.correct) button.classList.add("is-wrong");
+    const trailingMark = !isTest && savedAnswer
       ? index === question.answerIndex
         ? "✓"
         : savedAnswer.selectedIndex === index
@@ -129,17 +222,43 @@ function render() {
     button.innerHTML = `<span class="option-letter">${LETTERS[index]}</span><span class="option-text"></span><span class="option-trailing" aria-hidden="true">${trailingMark}</span>`;
     button.querySelector(".option-text").textContent = option;
     button.setAttribute("aria-label", `${LETTERS[index]}：${option}`);
-    button.addEventListener("click", () => submitAnswer(question, index));
+    button.addEventListener("click", () => {
+      if (isTest) submitTestAnswer(index);
+      else submitPracticeAnswer(question, index);
+    });
     elements.options.append(button);
   });
 
-  if (savedAnswer) showFeedback(question, savedAnswer.correct);
-  else elements.feedback.hidden = true;
-
-  elements.previous.disabled = currentIndex === 0;
-  elements.next.innerHTML = currentIndex === visibleQuestions.length - 1
-    ? "回到第一題 <span aria-hidden=\"true\">↶</span>"
-    : "下一題 <span aria-hidden=\"true\">→</span>";
+  if (isTest) {
+    elements.feedback.hidden = true;
+    elements.testClock.hidden = false;
+    elements.shuffle.hidden = true;
+    elements.reset.hidden = true;
+    elements.previous.disabled = true;
+    elements.testToggle.textContent = "結束測驗";
+    elements.testToggle.classList.add("is-ending");
+    elements.next.hidden = false;
+    elements.next.innerHTML = currentIndex === testQuestionCount - 1
+      ? "交卷 <span aria-hidden=\"true\">✓</span>"
+      : "略過本題 <span aria-hidden=\"true\">→</span>";
+    elements.testStatus.textContent = hasResponse
+      ? "答案已記錄，準備下一題…"
+      : "";
+    updateTimerDisplay();
+  } else {
+    elements.testClock.hidden = true;
+    elements.shuffle.hidden = false;
+    elements.reset.hidden = false;
+    elements.previous.disabled = currentIndex === 0;
+    elements.testToggle.textContent = `開始 ${testQuestionCount} 題測驗`;
+    elements.testToggle.classList.remove("is-ending");
+    elements.next.hidden = false;
+    elements.next.innerHTML = currentIndex === visibleQuestions.length - 1
+      ? "回到第一題 <span aria-hidden=\"true\">↶</span>"
+      : "下一題 <span aria-hidden=\"true\">→</span>";
+    if (savedAnswer) showFeedback(question, savedAnswer.correct);
+    else elements.feedback.hidden = true;
+  }
   renderScore();
 }
 
@@ -153,7 +272,7 @@ function showFeedback(question, correct) {
   elements.sourceLink.href = question.source;
 }
 
-function submitAnswer(question, selectedIndex) {
+function submitPracticeAnswer(question, selectedIndex) {
   if (progress[question.id]) return;
   const correct = selectedIndex === question.answerIndex;
   progress[question.id] = { selectedIndex, correct };
@@ -165,6 +284,199 @@ function submitAnswer(question, selectedIndex) {
 function goTo(offset) {
   currentIndex = Math.min(Math.max(currentIndex + offset, 0), visibleQuestions.length - 1);
   render();
+}
+
+function startQuestionTimer() {
+  window.clearInterval(timerInterval);
+  questionDuration = testQuestions[currentIndex].timeLimit;
+  questionDeadline = Date.now() + questionDuration * 1000;
+  elements.testStatus.textContent = "每題限時隨機分配 20–60 秒。";
+  updateTimerDisplay();
+  timerInterval = window.setInterval(updateTimerDisplay, 200);
+}
+
+function stopQuestionTimer() {
+  window.clearInterval(timerInterval);
+  timerInterval = 0;
+}
+
+function updateTimerDisplay() {
+  if (viewMode !== "test" || !questionDeadline) return;
+  const remaining = Math.max(0, Math.ceil((questionDeadline - Date.now()) / 1000));
+  const futureSeconds = testQuestions
+    .slice(currentIndex + 1)
+    .reduce((total, question) => total + question.timeLimit, 0);
+  elements.questionTime.textContent = formatTime(remaining);
+  elements.questionTime.classList.toggle("is-low", remaining <= 10);
+  elements.testTimeLeft.textContent = formatTime(remaining + futureSeconds);
+  elements.timerBar.style.width = `${(remaining / questionDuration) * 100}%`;
+  elements.timerBar.classList.toggle("is-low", remaining <= 10);
+  if (remaining === 0) handleTimeout();
+}
+
+function buildTestQuestions() {
+  const articles = new Map();
+  for (const question of bank) {
+    const key = `${question.law}:${question.article}`;
+    if (!articles.has(key)) articles.set(key, []);
+    articles.get(key).push(question);
+  }
+  if (articles.size < testQuestionCount) {
+    throw new Error(`A test needs ${testQuestionCount} distinct law/article pairs; only ${articles.size} are available.`);
+  }
+
+  return shuffle(
+    [...articles.values()].map((questions) => {
+      const question = questions[Math.floor(Math.random() * questions.length)];
+      const timeLimit = MIN_QUESTION_SECONDS
+        + Math.floor(Math.random() * (MAX_QUESTION_SECONDS - MIN_QUESTION_SECONDS + 1));
+      return { ...question, timeLimit };
+    }),
+  ).slice(0, testQuestionCount);
+}
+
+function startTest() {
+  try {
+    stopQuestionTimer();
+    window.clearTimeout(advanceTimeout);
+    questionDeadline = 0;
+    questionDuration = 0;
+    testQuestions = buildTestQuestions();
+    testAnswers = Array(testQuestionCount).fill(null);
+    currentIndex = 0;
+    viewMode = "test";
+    testStartedAt = Date.now();
+    setStudyControlsDisabled(true);
+    render();
+    startQuestionTimer();
+  } catch (error) {
+    console.error(error);
+    window.alert(`無法建立 ${testQuestionCount} 題測驗，請確認題庫有足夠的不同法條。`);
+  }
+}
+
+function advanceTest() {
+  stopQuestionTimer();
+  window.clearTimeout(advanceTimeout);
+  questionDeadline = 0;
+  questionDuration = 0;
+  currentIndex += 1;
+  if (currentIndex >= testQuestionCount) {
+    finishTest();
+    return;
+  }
+  render();
+  startQuestionTimer();
+}
+
+function submitTestAnswer(selectedIndex) {
+  if (viewMode !== "test" || testAnswers[currentIndex]) return;
+  if (Date.now() >= questionDeadline) {
+    handleTimeout();
+    return;
+  }
+  const question = testQuestions[currentIndex];
+  testAnswers[currentIndex] = {
+    selectedIndex,
+    correct: selectedIndex === question.answerIndex,
+    timedOut: false,
+  };
+  stopQuestionTimer();
+  render();
+  advanceTimeout = window.setTimeout(advanceTest, 450);
+}
+
+function skipTestQuestion() {
+  if (viewMode !== "test" || testAnswers[currentIndex]) return;
+  testAnswers[currentIndex] = { selectedIndex: null, correct: false, timedOut: false };
+  advanceTest();
+}
+
+function handleTimeout() {
+  if (viewMode !== "test" || testAnswers[currentIndex]) return;
+  testAnswers[currentIndex] = { selectedIndex: null, correct: false, timedOut: true };
+  stopQuestionTimer();
+  advanceTest();
+}
+
+function appendReviewItem(question, answer, index) {
+  const item = document.createElement("article");
+  item.className = `review-item${answer?.timedOut ? " is-unanswered" : ""}`;
+
+  const heading = document.createElement("div");
+  heading.className = "review-item-heading";
+  const reference = document.createElement("span");
+  reference.textContent = `${String(index + 1).padStart(2, "0")} · ${question.law === "basic" ? "基本法" : "香港國安法"} 第 ${question.article} 條`;
+  const outcome = document.createElement("span");
+  outcome.className = "review-outcome";
+  outcome.textContent = answer?.selectedIndex == null
+    ? answer?.timedOut ? "時間到" : "未作答"
+    : "答錯";
+  heading.append(reference, outcome);
+
+  const prompt = document.createElement("p");
+  prompt.className = "review-prompt";
+  prompt.textContent = question.prompt;
+  const correctAnswer = document.createElement("p");
+  correctAnswer.className = "review-answer";
+  correctAnswer.textContent = `正確答案：${question.answer}`;
+  const explanation = document.createElement("p");
+  explanation.className = "review-explanation";
+  explanation.textContent = question.explanation;
+  const source = document.createElement("a");
+  source.className = "source-link";
+  source.href = question.source;
+  source.target = "_blank";
+  source.rel = "noreferrer";
+  source.textContent = "查看條文原文 ↗";
+  item.append(heading, prompt, correctAnswer, explanation, source);
+  elements.reviewList.append(item);
+}
+
+function finishTest() {
+  stopQuestionTimer();
+  window.clearTimeout(advanceTimeout);
+  questionDeadline = 0;
+  questionDuration = 0;
+  const correctCount = testAnswers.filter((answer) => answer?.correct).length;
+  const answeredCount = testAnswers.filter((answer) => answer?.selectedIndex != null).length;
+  const elapsed = Math.floor((Date.now() - testStartedAt) / 1000);
+  const reviewItems = testQuestions
+    .map((question, index) => ({ question, answer: testAnswers[index], index }))
+    .filter(({ answer }) => !answer?.correct);
+
+  elements.resultScore.textContent = `${correctCount} / ${testQuestionCount}`;
+  elements.resultAnswered.textContent = `${answeredCount} / ${testQuestionCount}`;
+  elements.resultTime.textContent = formatTime(elapsed);
+  elements.resultsMessage.textContent = correctCount === testQuestionCount
+    ? "全數答對，你已掌握這次抽中的法條。"
+    : `你答對 ${correctCount} 題；以下整理錯題和未作答題目，方便複習。`;
+  elements.reviewCount.textContent = `${reviewItems.length} 題`;
+  elements.reviewList.replaceChildren();
+  if (reviewItems.length === 0) {
+    const success = document.createElement("p");
+    success.className = "review-empty";
+    success.textContent = "沒有錯題，全部答對！";
+    elements.reviewList.append(success);
+  } else {
+    for (const { question, answer, index } of reviewItems) {
+      appendReviewItem(question, answer, index);
+    }
+  }
+
+  viewMode = "results";
+  elements.testClock.hidden = true;
+  elements.testToggle.classList.remove("is-ending");
+  setStudyControlsDisabled(false);
+  render();
+}
+
+function returnToPractice() {
+  stopQuestionTimer();
+  window.clearTimeout(advanceTimeout);
+  viewMode = "practice";
+  currentIndex = 0;
+  filterQuestions();
 }
 
 function chooseLaw(law) {
@@ -183,9 +495,16 @@ elements.search.addEventListener("input", () => {
   currentIndex = 0;
   filterQuestions();
 });
+elements.testQuestionCount.addEventListener("change", () => {
+  testQuestionCount = Number(elements.testQuestionCount.value);
+  elements.testToggle.textContent = `開始 ${testQuestionCount} 題測驗`;
+});
 elements.previous.addEventListener("click", () => goTo(-1));
 elements.next.addEventListener("click", () => {
-  if (currentIndex === visibleQuestions.length - 1) {
+  if (viewMode === "test") {
+    if (currentIndex === testQuestionCount - 1) finishTest();
+    else skipTestQuestion();
+  } else if (currentIndex === visibleQuestions.length - 1) {
     currentIndex = 0;
     render();
   } else {
@@ -205,31 +524,77 @@ elements.reset.addEventListener("click", () => {
   saveProgress();
   render();
 });
+elements.testToggle.addEventListener("click", () => {
+  if (viewMode !== "test") {
+    startTest();
+    return;
+  }
+  if (window.confirm("現在結束測驗並查看成績嗎？未作答的題目會計為未作答。")) {
+    finishTest();
+  }
+});
+elements.generateBank.addEventListener("click", async () => {
+  elements.generateBank.disabled = true;
+  elements.generateBank.textContent = "正在生成…";
+  elements.generateStatus.classList.remove("is-error");
+  elements.generateStatus.textContent = "正在完成資料檢查並生成題庫…";
+
+  try {
+    const response = await fetch("/api/generate", { method: "POST" });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || `題庫生成失敗 (${response.status})。`);
+    }
+
+    await loadBank();
+    elements.generateStatus.textContent = "題庫已生成並載入。";
+  } catch (error) {
+    console.error(error);
+    elements.generateStatus.classList.add("is-error");
+    elements.generateStatus.textContent = `生成失敗：${error.message}`;
+  } finally {
+    elements.generateBank.disabled = viewMode === "test";
+    elements.generateBank.textContent = "生成題庫";
+  }
+});
+elements.retake.addEventListener("click", startTest);
+elements.returnPractice.addEventListener("click", returnToPractice);
+
 document.addEventListener("keydown", (event) => {
-  if (event.key === "/" && document.activeElement !== elements.search) {
+  if (event.key === "/" && document.activeElement !== elements.search && viewMode === "practice") {
     event.preventDefault();
     elements.search.focus();
+  } else if (event.key === "ArrowRight" && viewMode === "test") {
+    elements.next.click();
   } else if (event.key === "ArrowRight" && !elements.next.disabled) {
     elements.next.click();
-  } else if (event.key === "ArrowLeft" && !elements.previous.disabled) {
+  } else if (event.key === "ArrowLeft" && viewMode === "practice" && !elements.previous.disabled) {
     goTo(-1);
   } else if (/^[1-4]$/.test(event.key) && !elements.quiz.hidden) {
     elements.options.querySelectorAll(".option-button")[Number(event.key) - 1]?.click();
   }
 });
 
+async function loadBank() {
+  const response = await fetch("./data/questions.json", { cache: "no-store" });
+  if (!response.ok) throw new Error(`Question bank request failed (${response.status}).`);
+  const questions = await response.json();
+  if (!Array.isArray(questions)) {
+    throw new Error("Question bank must be an array.");
+  }
+
+  const articleKeys = new Set(questions.map((question) => `${question.law}:${question.article}`));
+  configureTestQuestionCounts(articleKeys.size);
+  bank = questions;
+  updateCounts();
+  elements.loading.hidden = true;
+  filterQuestions();
+}
+
 async function start() {
   progress = readProgress();
   try {
-    const response = await fetch("./data/questions.json");
-    if (!response.ok) throw new Error(`Question bank request failed (${response.status}).`);
-    bank = await response.json();
-    if (!Array.isArray(bank) || bank.length !== 2000) {
-      throw new Error("Question bank must contain exactly 2,000 items.");
-    }
-    updateCounts();
-    elements.loading.hidden = true;
-    filterQuestions();
+    await loadBank();
   } catch (error) {
     console.error(error);
     elements.loading.hidden = true;

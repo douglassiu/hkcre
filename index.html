@@ -30,14 +30,14 @@
           <p class="eyebrow"><span class="eyebrow-dot"></span> BLNST STUDY DECK</p>
           <h1 id="page-title">讀懂法條，<span>答得更穩。</span></h1>
           <p class="intro-text">
-            以《基本法》及《香港國安法》條文為本的練習題庫。每題附即時核對、簡明解析與原文參考。
+            以《基本法》及《香港國安法》條文為本的選擇題庫。每題提供答案解析與條文原文參考。
           </p>
           <div class="intro-meta">
             <span><strong id="bank-total">—</strong> 條靜態題目</span>
             <span class="meta-divider" aria-hidden="true"></span>
             <span><strong>2</strong> 部法例</span>
             <span class="meta-divider" aria-hidden="true"></span>
-            <span><strong>103</strong> 個法條重點</span>
+            <span><strong>226</strong> 個法條重點</span>
           </div>
         </div>
         <div class="intro-art" aria-hidden="true">
@@ -48,6 +48,7 @@
           <span class="art-label label-two">答案解析</span>
           <span class="art-label label-three">法條索引</span>
         </div>
+
       </section>
 
       <section class="practice-layout" aria-label="練習題">
@@ -85,7 +86,16 @@
             <input id="search" type="search" placeholder="例如：第27條" autocomplete="off" />
             <kbd>/</kbd>
           </div>
-          <p class="sidebar-note">答題進度會保存在這部裝置的瀏覽器。</p>
+          <div class="test-settings">
+            <label for="test-question-count">每次測驗題數</label>
+            <select id="test-question-count" name="test-question-count"></select>
+          </div>
+          <p class="sidebar-note">每次測驗不重複抽取法條，每題限時 20–60 秒。</p>
+          <div class="sidebar-divider"></div>
+          <button id="generate-bank" class="generate-button" type="button">生成題庫</button>
+          <p id="generate-status" class="generate-status" role="status" aria-live="polite">
+            僅限本機開發伺服器使用
+          </p>
         </aside>
 
         <section class="quiz-panel" aria-label="目前題目">
@@ -99,9 +109,10 @@
               <div class="question-count">
                 <span>QUESTION</span>
                 <strong id="position">01</strong>
-                <span class="count-total">/ <span id="visible-total">2,000</span></span>
+                <span class="count-total">/ <span id="visible-total">—</span></span>
               </div>
               <div class="quiz-actions">
+                <button id="test-toggle" class="test-button" type="button">開始測驗</button>
                 <button id="shuffle" class="quiet-button" type="button" title="隨機跳至一題">
                   <span aria-hidden="true">⤨</span> 隨機
                 </button>
@@ -113,6 +124,19 @@
 
             <div class="progress-track" aria-label="答題進度">
               <div id="progress-bar" class="progress-value"></div>
+            </div>
+
+            <div id="test-clock" class="test-clock" hidden>
+              <div class="clock-readout">
+                <span class="clock-label">本題剩餘</span>
+                <strong id="question-time">00:00</strong>
+                <span class="clock-total-label">全測驗預算</span>
+                <strong id="test-time-left">00:00</strong>
+              </div>
+              <div class="timer-track">
+                <div id="timer-bar" class="timer-value"></div>
+              </div>
+              <p id="test-status" class="test-status" aria-live="polite"></p>
             </div>
 
             <div class="question-labels">
@@ -148,6 +172,25 @@
               </div>
             </div>
           </div>
+          <section id="results" class="results" aria-labelledby="results-title" hidden>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> TEST RESULTS</p>
+            <h2 id="results-title">測驗完成</h2>
+            <p id="results-message" class="results-message"></p>
+            <div class="result-stats">
+              <div><strong id="result-score">0 / —</strong><span>答對題數</span></div>
+              <div><strong id="result-answered">0 / —</strong><span>已作答</span></div>
+              <div><strong id="result-time">00:00</strong><span>作答時間</span></div>
+            </div>
+            <div class="review-heading">
+              <h3>需要複習</h3>
+              <span id="review-count"></span>
+            </div>
+            <div id="review-list" class="review-list"></div>
+            <div class="result-actions">
+              <button id="retake" class="outline-button" type="button">再測一次</button>
+              <button id="return-practice" class="primary-button" type="button">返回題庫</button>
+            </div>
+          </section>
         </section>
       </section>
 
