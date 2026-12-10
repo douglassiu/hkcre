@@ -787,6 +787,30 @@ function makeCuratedChoiceQuestion(fact, answer) {
   };
 }
 
+function makeKeywordCloze(answer, keyword) {
+  const parts = answer.split(/([，；。])/).filter(Boolean);
+  let clauseStart = 0;
+  for (let index = 0; index < parts.length; index += 2) {
+    if (!parts[index].includes(keyword)) continue;
+    clauseStart = index;
+    break;
+  }
+
+  let context = parts[clauseStart] || answer;
+  if (/^(?:由|直轄於|適用於)/.test(context.trimStart()) && clauseStart > 0) {
+    const previous = parts[clauseStart - 2]?.trim() || "";
+    const subjectMarker = ["屬於", "是", "享有", "負責", "由", "可", "應", "須"]
+      .map((marker) => ({ marker, index: previous.indexOf(marker) }))
+      .filter(({ index }) => index >= 0)
+      .sort((left, right) => left.index - right.index)[0];
+    const subject = subjectMarker
+      ? previous.slice(0, subjectMarker.index).trim()
+      : previous;
+    if (subject) context = `${subject}${context.trim()}`;
+  }
+  return context.replace(keyword, "＿＿");
+}
+
 function makeKeywordQuestion(fact, answer) {
   const candidates = Object.entries(guessSwaps).flatMap(([method, swaps]) =>
     makeMutations(answer, swaps, method))
@@ -826,20 +850,12 @@ function makeKeywordQuestion(fact, answer) {
   const correctIndex = (fact.article + (fact.law === "nsl" ? 1 : 0)) % 4;
   const choices = [...options];
   choices.splice(correctIndex, 0, focus.from);
-
-  const clauses = answer.split(/[，；。]/).map((clause) => clause.trim()).filter(Boolean);
-  let context = clauses.find((clause) => clause.includes(focus.from)) || answer;
-  const focusIndex = context.indexOf(focus.from);
-  if (context.length > 54) {
-    const start = Math.max(0, focusIndex - 22);
-    const end = Math.min(context.length, focusIndex + focus.from.length + 22);
-    context = `${start ? "…" : ""}${context.slice(start, end)}${end < context.length ? "…" : ""}`;
-  }
+  const cloze = makeKeywordCloze(answer, focus.from);
 
   return {
     answerKeyword: focus.from,
     options: choices,
-    prompt: `根據《${lawNames[fact.law]}》第${fact.article}條，關於「${fact.topic}」，選出正確的關鍵詞：\n${context.replace(focus.from, "＿＿")}`,
+    prompt: `根據《${lawNames[fact.law]}》第${fact.article}條，關於「${fact.topic}」，完成以下陳述：\n${cloze}`,
     distractorMethods: options.map((option) => `keyword-${kind}:${focus.from}→${option}`),
   };
 }
@@ -995,7 +1011,11 @@ for (const question of bank) {
     } else {
       const hasEquivalentChoices = keywordAliases.some((aliases) =>
         question.options.filter((option) => aliases.includes(option)).length > 1);
+      const clozePrompt = question.prompt.split("\n").pop() || "";
       if (distractors.length !== 3
+        || clozePrompt.split("＿＿").length !== 2
+        || question.prompt.includes("…")
+        || /^(?:由|直轄於)＿＿/.test(clozePrompt)
         || question.options.some((option) => option.length > 18 || /[，；。！？]/.test(option))
         || hasEquivalentChoices
         || question.options[question.answerIndex] !== question.answerKeyword
