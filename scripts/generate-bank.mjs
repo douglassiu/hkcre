@@ -787,7 +787,7 @@ function makeCuratedChoiceQuestion(fact, answer) {
   };
 }
 
-function makeKeywordCloze(answer, keyword) {
+function keywordClozeNeedsFullAnswer(answer, keyword) {
   const parts = answer.split(/([，；。])/).filter(Boolean);
   let clauseStart = 0;
   for (let index = 0; index < parts.length; index += 2) {
@@ -796,17 +796,36 @@ function makeKeywordCloze(answer, keyword) {
     break;
   }
 
-  let context = parts[clauseStart] || answer;
-  if (/^(?:由|直轄於|適用於)/.test(context.trimStart()) && clauseStart > 0) {
-    const previous = parts[clauseStart - 2]?.trim() || "";
-    const subjectMarker = ["屬於", "是", "享有", "負責", "由", "可", "應", "須"]
-      .map((marker) => ({ marker, index: previous.indexOf(marker) }))
-      .filter(({ index }) => index >= 0)
-      .sort((left, right) => left.index - right.index)[0];
-    const subject = subjectMarker
-      ? previous.slice(0, subjectMarker.index).trim()
-      : previous;
-    if (subject) context = `${subject}${context.trim()}`;
+  const context = parts[clauseStart] || answer;
+  const previousClause = clauseStart > 0 ? parts[clauseStart - 2]?.trim() || "" : "";
+  const isContinuation = /^(?:並|亦|而|在|對|每任|每屆|出缺|年資|須經|經)/.test(context.trimStart());
+  const followsCondition = /時$/.test(previousClause);
+  const endsBeforePredicate = /(?:和需要|及其家屬|基礎上)$/.test(context.trimEnd());
+  return isContinuation || followsCondition || endsBeforePredicate;
+}
+
+function makeKeywordCloze(answer, keyword) {
+  const parts = answer.split(/([，；。])/).filter(Boolean);
+  let context = answer;
+  if (!keywordClozeNeedsFullAnswer(answer, keyword)) {
+    let clauseStart = 0;
+    for (let index = 0; index < parts.length; index += 2) {
+      if (!parts[index].includes(keyword)) continue;
+      clauseStart = index;
+      context = parts[index];
+      break;
+    }
+    if (/^(?:由|直轄於|適用於)/.test(context.trimStart()) && clauseStart > 0) {
+      const previous = parts[clauseStart - 2]?.trim() || "";
+      const subjectMarker = ["屬於", "是", "享有", "負責", "由", "可", "應", "須"]
+        .map((marker) => ({ marker, index: previous.indexOf(marker) }))
+        .filter(({ index }) => index >= 0)
+        .sort((left, right) => left.index - right.index)[0];
+      const subject = subjectMarker
+        ? previous.slice(0, subjectMarker.index).trim()
+        : previous;
+      if (subject) context = `${subject}${context.trim()}`;
+    }
   }
   return context.replace(keyword, "＿＿");
 }
@@ -1014,6 +1033,8 @@ for (const question of bank) {
       const clozePrompt = question.prompt.split("\n").pop() || "";
       if (distractors.length !== 3
         || clozePrompt.split("＿＿").length !== 2
+        || (keywordClozeNeedsFullAnswer(question.answer, question.answerKeyword)
+          && clozePrompt !== question.answer.replace(question.answerKeyword, "＿＿"))
         || question.prompt.includes("…")
         || /^(?:由|直轄於)＿＿/.test(clozePrompt)
         || question.options.some((option) => option.length > 18 || /[，；。！？]/.test(option))
