@@ -320,8 +320,10 @@ h1 span { color: var(--green); }
 .quiet-button span { margin-right: 4px; font-size: 14px; vertical-align: -1px; }
 .icon-button { width: 32px; font-size: 17px; }
 .quiet-button:hover, .icon-button:hover, .outline-button:hover { border-color: #b7c8bb; color: var(--green); }
-.progress-track { height: 4px; margin: 16px 0 23px; overflow: hidden; border-radius: 5px; background: #edf0ec; }
+.progress-track { height: 4px; margin: 16px 0 6px; overflow: hidden; border-radius: 5px; background: #edf0ec; }
 .progress-value { width: 0; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s ease; }
+.progress-summary { display: flex; justify-content: space-between; margin: 0 0 20px; color: #89938b; font-size: 9px; font-variant-numeric: tabular-nums; }
+.progress-summary strong { color: #536157; font-weight: 700; }
 .test-clock {
   margin: -9px 0 19px;
   padding: 11px 12px 9px;

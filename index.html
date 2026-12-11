@@ -122,8 +122,21 @@
               </div>
             </div>
 
-            <div class="progress-track" aria-label="答題進度">
+            <div
+              id="progress-track"
+              class="progress-track"
+              role="progressbar"
+              aria-label="已完成題目進度"
+              aria-valuemin="0"
+              aria-valuemax="0"
+              aria-valuenow="0"
+              aria-valuetext="0 / 0 題已完成"
+            >
               <div id="progress-bar" class="progress-value"></div>
+            </div>
+            <div class="progress-summary" aria-live="polite">
+              <span><strong id="progress-completed">0</strong> / <span id="progress-total">0</span> 題已完成</span>
+              <span>答對率 <strong id="correct-rate-value">—</strong></span>
             </div>
 
             <div id="test-clock" class="test-clock" hidden>

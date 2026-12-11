@@ -17,7 +17,11 @@ const elements = {
   search: document.querySelector("#search"),
   position: document.querySelector("#position"),
   visibleTotal: document.querySelector("#visible-total"),
+  progressTrack: document.querySelector("#progress-track"),
   progress: document.querySelector("#progress-bar"),
+  progressCompleted: document.querySelector("#progress-completed"),
+  progressTotal: document.querySelector("#progress-total"),
+  correctRate: document.querySelector("#correct-rate-value"),
   lawBadge: document.querySelector("#law-badge"),
   article: document.querySelector("#article-label"),
   topic: document.querySelector("#topic-label"),
@@ -142,11 +146,29 @@ function configureTestQuestionCounts(availableArticleCount) {
 }
 
 function renderScore() {
-  const answers = viewMode === "test"
-    ? testAnswers.filter(Boolean)
-    : Object.values(progress);
+  const isTest = viewMode === "test";
+  const answers = isTest
+    ? testAnswers.filter((answer) => answer?.selectedIndex != null)
+    : visibleQuestions.map((question) => progress[question.id]).filter(Boolean);
+  const completedCount = isTest
+    ? testAnswers.filter(Boolean).length
+    : answers.length;
+  const questionCount = isTest ? testQuestions.length : visibleQuestions.length;
+  const correctCount = answers.filter((answer) => answer.correct).length;
   elements.answered.textContent = answers.length.toLocaleString("zh-HK");
-  elements.score.textContent = answers.filter((answer) => answer.correct).length.toLocaleString("zh-HK");
+  elements.score.textContent = correctCount.toLocaleString("zh-HK");
+  elements.progressCompleted.textContent = completedCount.toLocaleString("zh-HK");
+  elements.progressTotal.textContent = questionCount.toLocaleString("zh-HK");
+  elements.progressTrack.setAttribute("aria-valuemax", String(Math.max(questionCount, 1)));
+  elements.progressTrack.setAttribute("aria-valuenow", String(completedCount));
+  elements.progressTrack.setAttribute(
+    "aria-valuetext",
+    `${completedCount} / ${questionCount} 題已完成`,
+  );
+  elements.progress.style.width = `${questionCount ? (completedCount / questionCount) * 100 : 0}%`;
+  elements.correctRate.textContent = answers.length
+    ? `${Math.round((correctCount / answers.length) * 100)}%`
+    : "—";
 }
 
 function setStudyControlsDisabled(disabled) {
@@ -193,7 +215,6 @@ function render() {
   elements.position.textContent = String(currentIndex + 1).padStart(2, "0");
   const questionCount = viewMode === "test" ? testQuestionCount : visibleQuestions.length;
   elements.visibleTotal.textContent = questionCount.toLocaleString("zh-HK");
-  elements.progress.style.width = `${((currentIndex + 1) / questionCount) * 100}%`;
   elements.lawBadge.textContent = question.law === "basic" ? "基本法" : "香港國安法";
   elements.lawBadge.classList.toggle("is-nsl", question.law === "nsl");
   elements.article.textContent = `第 ${question.article} 條`;
